@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<title>Gerador de QR Code Pix</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background-color: #f2f2f2;
+    text-align: center;
+    padding: 40px;
+  }
+  .container {
+    background: white;
+    padding: 25px 30px;
+    border-radius: 12px;
+    box-shadow: 0 0 12px rgba(0,0,0,0.1);
+    max-width: 360px;
+    margin: 0 auto;
+  }
+  input[type="number"] {
+    width: 100%;
+    font-size: 18px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    margin-bottom: 15px;
+    box-sizing: border-box;
+  }
+  button {
+    background-color: #4CAF50;
+    border: none;
+    color: white;
+    font-size: 18px;
+    padding: 14px 0;
+    border-radius: 8px;
+    cursor: pointer;
+    width: 100%;
+  }
+  button:hover {
+    background-color: #45a049;
+  }
+  #qrcode {
+    margin-top: 20px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h2>Gerador de QR Code Pix</h2>
+  <p><strong>Chave Pix:</strong> 119665702222</p>
+  <p><strong>Recebedora:</strong> Rosineide Souza - Banco Pan</p>
+  <input type="number" id="valor" placeholder="Digite o valor (R$)" step="0.01" min="0.01" />
+  <button onclick="gerarQRCode()">Gerar QR Code</button>
+  <div id="qrcode"></div>
+</div>
+
+<!-- Importando a biblioteca qrcode-es6, simples e moderna -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+
+<script>
+function tlv(id, value) {
+  const length = value.length.toString().padStart(2, '0');
+  return id + length + value;
+}
+
+function crc16ccitt(str) {
+  const bytes = new TextEncoder().encode(str);
+  let crc = 0xFFFF;
+  for (let b of bytes) {
+    crc ^= (b << 8);
+    for (let i = 0; i < 8; i++) {
+      if ((crc & 0x8000) !== 0) crc = ((crc << 1) ^ 0x1021) & 0xFFFF;
+      else crc = (crc << 1) & 0xFFFF;
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+
+function gerarQRCode() {
+  const valorInput = document.getElementById('valor');
+  let valor = valorInput.value.trim().replace(',', '.');
+  valor = parseFloat(valor).toFixed(2);
+
+  if (isNaN(valor) || valor <= 0) {
+    alert('Por favor, digite um valor válido maior que zero.');
+    return;
+  }
+
+  const chavePix = '119665702222';
+  const nome = 'Rosineide Souza';
+  const cidade = 'Brasília';
+
+  let payload = '';
+  payload += tlv('00', '01');          // Payload Format Indicator
+  payload += tlv('01', '12');          // Point of Initiation Method (12 = valor variável)
+  let mai = '';
+  mai += tlv('00', 'BR.GOV.BCB.PIX'); // GUI
+  mai += tlv('01', chavePix);          // Chave Pix
+  payload += tlv('26', mai);
+  payload += tlv('52', '0000');        // MCC - código categoria do comerciante
+  payload += tlv('53', '986');         // Moeda (BRL)
+  payload += tlv('54', valor);          // Valor a ser pago
+  payload += tlv('58', 'BR');          // País
+  payload += tlv('59', nome);          // Nome do recebedor
+  payload += tlv('60', cidade);        // Cidade
+  payload += tlv('62', '');            // Campo adicional vazio (TXID)
+
+  const payloadCrc = payload + '6304';
+  const crc = crc16ccitt(payloadCrc);
+  const payloadFinal = payload + '63' + '04' + crc;
+
+  const container = document.getElementById('qrcode');
+  container.innerHTML = '';
+
+  QRCode.toCanvas(payloadFinal, { width: 260, margin: 2 }, function (error, canvas) {
+    if (error) {
+      alert('Erro ao gerar QR Code: ' + error);
+      return;
+    }
+    container.appendChild(canvas);
+  });
+}
+</script>
+
+</body>
+</html>
